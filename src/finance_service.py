@@ -58,7 +58,15 @@ def delete_transaction(txn_id: int, user_id: int) -> None:
 def get_transactions(user_id: int, limit: int = 500) -> pd.DataFrame:
     rows = run_query(
         """
-        SELECT id, txn_type, category, amount, notes, txn_date, created_at, updated_at
+        SELECT
+            id,
+            txn_type,
+            category,
+            amount,
+            notes,
+            txn_date,
+            datetime(created_at, '+8 hours') AS created_at,
+            datetime(updated_at, '+8 hours') AS updated_at
         FROM transactions
         WHERE user_id = ?
         ORDER BY txn_date DESC, id DESC

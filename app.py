@@ -240,11 +240,62 @@ else:
     st.dataframe(budgets_df, use_container_width=True, hide_index=True)
 
 if not ledger_df.empty:
-    csv_data = ledger_df.to_csv(index=False).encode("utf-8")
+    export_df = ledger_df.copy().sort_values(by=["txn_date", "id"], ascending=[False, False])
+    export_df["txn_date"] = pd.to_datetime(export_df["txn_date"], errors="coerce").dt.strftime("%Y-%m-%d")
+    export_df["created_at"] = pd.to_datetime(export_df["created_at"], errors="coerce").dt.strftime("%Y-%m-%d %H:%M")
+    export_df["updated_at"] = pd.to_datetime(export_df["updated_at"], errors="coerce").dt.strftime("%Y-%m-%d %H:%M")
+    export_df = export_df.rename(
+        columns={
+            "id": "transaction_id",
+            "txn_type": "type",
+            "txn_date": "transaction_date",
+        }
+    )
+    export_df = export_df[
+        [
+            "transaction_id",
+            "transaction_date",
+            "type",
+            "category",
+            "amount",
+            "notes",
+            "created_at",
+            "updated_at",
+        ]
+    ]
+
+    csv_data = export_df.to_csv(index=False).encode("utf-8")
     st.download_button(
         label="Export Transactions to CSV",
         data=csv_data,
         file_name="transactions_export.csv",
+        mime="text/csv",
+        use_container_width=False,
+    )
+
+    emergency_saved_total = max(0.0, metrics["total_balance"])
+    emergency_remaining = max(0.0, emergency_target - emergency_saved_total)
+    emergency_progress_pct = (emergency_saved_total / emergency_target * 100) if emergency_target > 0 else 0.0
+
+    summary_df = pd.DataFrame(
+        [
+            {"metric": "Total Balance", "value": round(metrics["total_balance"], 2)},
+            {"metric": "Total Income This Month", "value": round(metrics["income_month"], 2)},
+            {"metric": "Total Expenses This Month", "value": round(metrics["expense_month"], 2)},
+            {"metric": "Savings Percentage", "value": round(metrics["savings_pct"], 2)},
+            {"metric": "Net Cashflow This Month", "value": round(metrics["net_cashflow_month"], 2)},
+            {"metric": "7-Day Rolling Expense Average", "value": round(metrics["rolling_7d_expense_avg"], 2)},
+            {"metric": "Emergency Fund Target", "value": round(emergency_target, 2)},
+            {"metric": "Total Emergency Savings", "value": round(emergency_saved_total, 2)},
+            {"metric": "Emergency Savings Remaining", "value": round(emergency_remaining, 2)},
+            {"metric": "Emergency Fund Progress %", "value": round(emergency_progress_pct, 2)},
+        ]
+    )
+    summary_csv_data = summary_df.to_csv(index=False).encode("utf-8")
+    st.download_button(
+        label="Export Financial Summary to CSV",
+        data=summary_csv_data,
+        file_name="financial_summary_export.csv",
         mime="text/csv",
         use_container_width=False,
     )
